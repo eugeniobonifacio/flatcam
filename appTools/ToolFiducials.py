@@ -449,7 +449,7 @@ class ToolFiducials(AppTool):
         outname = '%s_%s' % (str(g_obj.options['name']), 'fid')
 
         def initialize(grb_obj, app_obj):
-            grb_obj.options = {}
+            grb_obj.options.clear()
             for opt in g_obj.options:
                 if opt != 'name':
                     grb_obj.options[opt] = deepcopy(g_obj.options[opt])

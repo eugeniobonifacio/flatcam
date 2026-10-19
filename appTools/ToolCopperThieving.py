@@ -285,7 +285,7 @@ class ToolCopperThieving(AppTool):
         outname = '%s_%s' % (str(self.grb_object.options['name']), 'robber')
 
         def initialize(grb_obj, app_obj):
-            grb_obj.options = {}
+            grb_obj.options.clear()
             for opt in self.grb_object.options:
                 if opt != 'name':
                     grb_obj.options[opt] = deepcopy(self.grb_object.options[opt])
@@ -886,7 +886,7 @@ class ToolCopperThieving(AppTool):
             outname = '%s_%s' % (str(self.grb_object.options['name']), 'thief')
 
             def initialize(grb_obj, app_obj):
-                grb_obj.options = {}
+                grb_obj.options.clear()
                 for opt in self.grb_object.options:
                     if opt != 'name':
                         grb_obj.options[opt] = deepcopy(self.grb_object.options[opt])
@@ -1078,7 +1078,7 @@ class ToolCopperThieving(AppTool):
         new_solid_geometry = MultiPolygon(geo_list).buffer(0.0000001).buffer(-0.0000001)
 
         def obj_init(grb_obj, app_obj):
-            grb_obj.options = {}
+            grb_obj.options.clear()
             for opt in self.sm_object.options:
                 if opt != 'name':
                     grb_obj.options[opt] = deepcopy(self.sm_object.options[opt])

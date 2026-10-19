@@ -21,6 +21,7 @@ from camlib import distance, arc, three_point_circle
 from appGUI.GUIElements import FCEntry, FCComboBox, FCTable, FCDoubleSpinner, FCSpinner, RadioSet, EvalEntry2, \
     FCInputDoubleSpinner, FCButton, OptionalInputSection, FCCheckBox, NumericalEvalTupleEntry, FCComboBox2, FCLabel
 from appTool import AppTool
+from appCommon.Common import LoudDict
 
 import numpy as np
 from numpy.linalg import norm as numpy_norm
@@ -4102,12 +4103,12 @@ class AppGerberEditor(QtCore.QObject):
     def update_options(obj):
         try:
             if not obj.options:
-                obj.options = {'xmin': 0, 'ymin': 0, 'xmax': 0, 'ymax': 0}
+                obj.options = LoudDict({'xmin': 0, 'ymin': 0, 'xmax': 0, 'ymax': 0})
                 return True
             else:
                 return False
         except AttributeError:
-            obj.options = {}
+            obj.options = LoudDict()
             return True
 
     def new_edited_gerber(self, outname, aperture_storage):

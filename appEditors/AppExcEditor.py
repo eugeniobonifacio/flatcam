@@ -9,6 +9,7 @@ from PyQt5 import QtGui, QtCore, QtWidgets
 from PyQt5.QtCore import Qt
 
 from camlib import distance, arc, FlatCAMRTreeStorage
+from appCommon.Common import LoudDict
 from appGUI.GUIElements import FCEntry, FCComboBox2, FCTable, FCDoubleSpinner, RadioSet, FCSpinner, FCButton, FCLabel
 from appEditors.AppGeoEditor import FCShapeTool, DrawTool, DrawToolShape, DrawToolUtilityShape, AppGeoEditor
 
@@ -3026,12 +3027,12 @@ class AppExcEditor(QtCore.QObject):
     def update_options(obj):
         try:
             if not obj.options:
-                obj.options = {'xmin': 0, 'ymin': 0, 'xmax': 0, 'ymax': 0}
+                obj.options = LoudDict({'xmin': 0, 'ymin': 0, 'xmax': 0, 'ymax': 0})
                 return True
             else:
                 return False
         except AttributeError:
-            obj.options = {}
+            obj.options = LoudDict()
             return True
 
     def new_edited_excellon(self, outname, n_drills, n_slots, n_tools):
