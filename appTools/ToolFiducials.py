@@ -8,7 +8,7 @@
 from PyQt5 import QtWidgets, QtCore, QtGui
 
 from appTool import AppTool
-from appGUI.GUIElements import FCDoubleSpinner, RadioSet, EvalEntry, FCTable, FCComboBox
+from appGUI.GUIElements import FCDoubleSpinner, RadioSet, EvalEntry, FCTable, FCComboBox, FCCheckBox
 
 from shapely.geometry import Point, Polygon, MultiPolygon, LineString
 from shapely.geometry import box as box
@@ -129,6 +129,7 @@ class ToolFiducials(AppTool):
         self.ui.pos_radio.set_value(self.app.defaults["tools_fiducials_second_pos"])
         self.ui.fid_type_radio.set_value(self.app.defaults["tools_fiducials_type"])
         self.ui.line_thickness_entry.set_value(float(self.app.defaults["tools_fiducials_line_thickness"]))
+        self.ui.include_ref_cb.set_value(True)
 
         self.click_points = []
         self.ui.bottom_left_coords_entry.set_value('')
@@ -267,6 +268,9 @@ class ToolFiducials(AppTool):
         :param line_size: the line thickenss when the fiducial type is cross
         :return:
         """
+        # when the reference Gerber is not included, the new object will hold only the fiducials
+        include_ref = self.ui.include_ref_cb.get_value()
+        ref_apertures = g_obj.apertures if include_ref else {}
 
         fid_size = self.ui.fid_size_entry.get_value() if fid_size is None else fid_size
         fid_type = 'circular' if fid_type is None else fid_type
@@ -274,13 +278,13 @@ class ToolFiducials(AppTool):
 
         radius = fid_size / 2.0
 
-        new_apertures = deepcopy(g_obj.apertures)
+        new_apertures = deepcopy(ref_apertures)
 
         if fid_type == 'circular':
             geo_list = [Point(pt).buffer(radius, self.grb_steps_per_circle) for pt in points_list]
 
             aperture_found = None
-            for ap_id, ap_val in g_obj.apertures.items():
+            for ap_id, ap_val in ref_apertures.items():
                 if ap_val['type'] == 'C' and ap_val['size'] == fid_size:
                     aperture_found = ap_id
                     break
@@ -290,7 +294,7 @@ class ToolFiducials(AppTool):
                     dict_el = {'follow': geo.centroid, 'solid': geo}
                     new_apertures[aperture_found]['geometry'].append(deepcopy(dict_el))
             else:
-                ap_keys = list(g_obj.apertures.keys())
+                ap_keys = list(ref_apertures.keys())
                 if ap_keys:
                     new_apid = str(int(max(ap_keys)) + 1)
                 else:
@@ -307,7 +311,7 @@ class ToolFiducials(AppTool):
                     new_apertures[new_apid]['geometry'].append(deepcopy(dict_el))
 
             s_list = []
-            if g_obj.solid_geometry:
+            if include_ref and g_obj.solid_geometry:
                 try:
                     for poly in g_obj.solid_geometry:
                         s_list.append(poly)
@@ -330,7 +334,7 @@ class ToolFiducials(AppTool):
                 geo_list.append([line_geo_hor, line_geo_vert])
 
             aperture_found = None
-            for ap_id, ap_val in g_obj.apertures.items():
+            for ap_id, ap_val in ref_apertures.items():
                 if ap_val['type'] == 'C' and ap_val['size'] == line_thickness:
                     aperture_found = ap_id
                     break
@@ -348,7 +352,7 @@ class ToolFiducials(AppTool):
                     dict_el = {'follow': geo_buff_v.centroid, 'solid': geo_buff_v}
                     new_apertures[aperture_found]['geometry'].append(deepcopy(dict_el))
             else:
-                ap_keys = list(g_obj.apertures.keys())
+                ap_keys = list(ref_apertures.keys())
                 if ap_keys:
                     new_apid = str(int(max(ap_keys)) + 1)
                 else:
@@ -372,7 +376,7 @@ class ToolFiducials(AppTool):
                     new_apertures[new_apid]['geometry'].append(deepcopy(dict_el))
 
             s_list = []
-            if g_obj.solid_geometry:
+            if include_ref and g_obj.solid_geometry:
                 try:
                     for poly in g_obj.solid_geometry:
                         s_list.append(poly)
@@ -408,7 +412,7 @@ class ToolFiducials(AppTool):
 
             aperture_found = None
             new_ap_size = math.sqrt(fid_size**2 + fid_size**2)
-            for ap_id, ap_val in g_obj.apertures.items():
+            for ap_id, ap_val in ref_apertures.items():
                 if ap_val['type'] == 'R' and \
                         round(ap_val['size'], ndigits=self.decimals) == round(new_ap_size, ndigits=self.decimals):
                     aperture_found = ap_id
@@ -422,7 +426,7 @@ class ToolFiducials(AppTool):
                     dict_el = {'follow': geo.centroid, 'solid': geo}
                     new_apertures[aperture_found]['geometry'].append(deepcopy(dict_el))
             else:
-                ap_keys = list(g_obj.apertures.keys())
+                ap_keys = list(ref_apertures.keys())
                 if ap_keys:
                     new_apid = str(int(max(ap_keys)) + 1)
                 else:
@@ -443,7 +447,7 @@ class ToolFiducials(AppTool):
                     new_apertures[new_apid]['geometry'].append(deepcopy(dict_el))
 
             s_list = []
-            if g_obj.solid_geometry:
+            if include_ref and g_obj.solid_geometry:
                 try:
                     for poly in g_obj.solid_geometry:
                         s_list.append(poly)
@@ -466,7 +470,8 @@ class ToolFiducials(AppTool):
             grb_obj.follow = deepcopy(g_obj.follow)
             grb_obj.apertures = new_apertures
             grb_obj.solid_geometry = unary_union(s_list)
-            grb_obj.follow_geometry = deepcopy(g_obj.follow_geometry) + geo_list
+            ref_follow_geo = deepcopy(g_obj.follow_geometry) if include_ref else []
+            grb_obj.follow_geometry = ref_follow_geo + geo_list
 
             grb_obj.source_file = app_obj.f_handlers.export_gerber(obj_name=outname, filename=None, local_use=grb_obj,
                                                                    use_thread=False)
@@ -952,6 +957,16 @@ class FidoUI:
         grid_lay.addWidget(self.grbobj_label, 9, 0, 1, 2)
         grid_lay.addWidget(self.grb_object_combo, 10, 0, 1, 2)
 
+        # Include the reference Gerber in the resulting object
+        self.include_ref_cb = FCCheckBox(_("Include reference Gerber"))
+        self.include_ref_cb.setToolTip(
+            _("If checked, the resulting object will contain the reference Gerber\n"
+              "geometry plus the fiducials.\n"
+              "If unchecked, the reference Gerber is used only as reference\n"
+              "and the resulting object will contain only the fiducials.")
+        )
+        grid_lay.addWidget(self.include_ref_cb, 11, 0, 1, 2)
+
         # ## Insert Copper Fiducial
         self.add_cfid_button = QtWidgets.QPushButton(_("Add Fiducial"))
         self.add_cfid_button.setIcon(QtGui.QIcon(self.app.resource_location + '/fiducials_32.png'))
@@ -964,7 +979,7 @@ class FidoUI:
                                     font-weight: bold;
                                 }
                                 """)
-        grid_lay.addWidget(self.add_cfid_button, 11, 0, 1, 2)
+        grid_lay.addWidget(self.add_cfid_button, 12, 0, 1, 2)
 
         # ## Create the Copper Fiducial from the coordinates in the Points table (manual mode)
         self.create_cfid_button = QtWidgets.QPushButton(_("Create Fiducials"))
@@ -981,12 +996,12 @@ class FidoUI:
                                     font-weight: bold;
                                 }
                                 """)
-        grid_lay.addWidget(self.create_cfid_button, 12, 0, 1, 2)
+        grid_lay.addWidget(self.create_cfid_button, 13, 0, 1, 2)
 
         separator_line_2 = QtWidgets.QFrame()
         separator_line_2.setFrameShape(QtWidgets.QFrame.HLine)
         separator_line_2.setFrameShadow(QtWidgets.QFrame.Sunken)
-        grid_lay.addWidget(separator_line_2, 13, 0, 1, 2)
+        grid_lay.addWidget(separator_line_2, 14, 0, 1, 2)
 
         # Soldermask Gerber object #
         self.sm_object_label = QtWidgets.QLabel('<b>%s:</b>' % _("Soldermask Gerber"))
@@ -999,8 +1014,8 @@ class FidoUI:
         self.sm_object_combo.is_last = True
         self.sm_object_combo.obj_type = "Gerber"
 
-        grid_lay.addWidget(self.sm_object_label, 14, 0, 1, 2)
-        grid_lay.addWidget(self.sm_object_combo, 15, 0, 1, 2)
+        grid_lay.addWidget(self.sm_object_label, 15, 0, 1, 2)
+        grid_lay.addWidget(self.sm_object_combo, 16, 0, 1, 2)
 
         # ## Insert Soldermask opening for Fiducial
         self.add_sm_opening_button = QtWidgets.QPushButton(_("Add Soldermask Opening"))
@@ -1016,7 +1031,7 @@ class FidoUI:
                                     font-weight: bold;
                                 }
                                 """)
-        grid_lay.addWidget(self.add_sm_opening_button, 16, 0, 1, 2)
+        grid_lay.addWidget(self.add_sm_opening_button, 17, 0, 1, 2)
 
         self.layout.addStretch()
 
