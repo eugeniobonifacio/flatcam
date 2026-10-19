@@ -81,6 +81,7 @@ class ToolFiducials(AppTool):
 
         # SIGNALS
         self.ui.add_cfid_button.clicked.connect(self.add_fiducials)
+        self.ui.create_cfid_button.clicked.connect(self.on_create_fiducials)
         self.ui.add_sm_opening_button.clicked.connect(self.add_soldermask_opening)
 
         self.ui.fid_type_radio.activated_custom.connect(self.on_fiducial_type)
@@ -137,6 +138,8 @@ class ToolFiducials(AppTool):
         self.copper_obj_set = set()
         self.sm_obj_set = set()
 
+        self.on_method_change(self.ui.mode_radio.get_value())
+
     def on_second_point(self, val):
         if val == 'no':
             self.ui.id_item_3.setFlags(QtCore.Qt.NoItemFlags)
@@ -155,6 +158,9 @@ class ToolFiducials(AppTool):
         :return:        None
         """
         self.click_points = []
+
+        # in 'manual' mode the fiducials are created from the (adjustable) coordinates in the Points table
+        self.ui.create_cfid_button.setVisible(val == 'manual')
 
         if val == 'auto':
             try:
@@ -261,6 +267,7 @@ class ToolFiducials(AppTool):
         :param line_size: the line thickenss when the fiducial type is cross
         :return:
         """
+
         fid_size = self.ui.fid_size_entry.get_value() if fid_size is None else fid_size
         fid_type = 'circular' if fid_type is None else fid_type
         line_thickness = self.ui.line_thickness_entry.get_value() if line_size is None else line_size
@@ -517,8 +524,6 @@ class ToolFiducials(AppTool):
             self.check_points()
 
     def check_points(self):
-        fid_type = self.ui.fid_type_radio.get_value()
-
         if len(self.click_points) == 1:
             self.ui.bottom_left_coords_entry.set_value(self.click_points[0])
             self.app.inform.emit(_("Click to add the last fiducial. Top Right..."))
@@ -529,31 +534,70 @@ class ToolFiducials(AppTool):
                 self.app.inform.emit(_("Click to add the second fiducial. Top Left or Bottom Right..."))
             elif len(self.click_points) == 3:
                 self.ui.sec_points_coords_entry.set_value(self.click_points[2])
-                self.app.inform.emit('[success] %s' % _("Done."))
-
-                ret_val = self.add_fiducials_geo(self.click_points, g_obj=self.grb_object, fid_type=fid_type)
-                self.app.call_source = "app"
-
-                if ret_val == 'fail':
-                    self.app.call_source = "app"
-                    self.disconnect_event_handlers()
-                    self.app.inform.emit('[ERROR_NOTCL] %s' % _("Failed."))
-                    return
-                self.on_exit()
+                self.on_points_selected()
         else:
             if len(self.click_points) == 2:
                 self.ui.top_right_coords_entry.set_value(self.click_points[1])
-                self.app.inform.emit('[success] %s' % _("Done."))
+                self.on_points_selected()
 
-                ret_val = self.add_fiducials_geo(self.click_points, g_obj=self.grb_object, fid_type=fid_type)
-                self.app.call_source = "app"
+    def on_points_selected(self):
+        """
+        Called when all the fiducial points were selected with the mouse. The geometry is not created yet so the
+        user can adjust the coordinates in the Points table before clicking the 'Create Fiducials' button.
 
-                if ret_val == 'fail':
-                    self.app.call_source = "app"
-                    self.disconnect_event_handlers()
-                    self.app.inform.emit('[ERROR_NOTCL] %s' % _("Failed."))
-                    return
-                self.on_exit()
+        :return:    None
+        """
+        self.disconnect_event_handlers()
+        self.app.call_source = "app"
+        self.app.inform.emit('[success] %s' % _("Points selected. Adjust the coordinates if needed and then "
+                                               "click 'Create Fiducials'."))
+
+    def on_create_fiducials(self):
+        """
+        Create the fiducials geometry from the coordinates in the Points table.
+
+        :return:    None
+        """
+        self.sec_position = self.ui.pos_radio.get_value()
+        fid_type = self.ui.fid_type_radio.get_value()
+
+        # get the Gerber object on which the Fiducial will be inserted
+        selection_index = self.ui.grb_object_combo.currentIndex()
+        model_index = self.app.collection.index(selection_index, 0, self.ui.grb_object_combo.rootModelIndex())
+
+        try:
+            self.grb_object = model_index.internalPointer().obj
+        except Exception as e:
+            log.debug("ToolFiducials.on_create_fiducials() --> %s" % str(e))
+            self.app.inform.emit('[WARNING_NOTCL] %s' % _("There is no Gerber object loaded ..."))
+            return
+
+        coords_entries = [self.ui.bottom_left_coords_entry, self.ui.top_right_coords_entry]
+        if self.sec_position != 'no':
+            coords_entries.append(self.ui.sec_points_coords_entry)
+
+        points = []
+        for entry in coords_entries:
+            try:
+                x, y = entry.get_value()
+                points.append((float('%.*f' % (self.decimals, float(x))), float('%.*f' % (self.decimals, float(y)))))
+            except (TypeError, ValueError):
+                self.app.inform.emit('[ERROR_NOTCL] %s: %s' % (
+                    _("Wrong coordinates. Enter coordinates in format: (x, y)"), entry.text()))
+                return
+
+        # the mouse selection may still be in progress
+        self.disconnect_event_handlers()
+        self.click_points = points
+        self.copper_obj_set.add(self.grb_object.options['name'])
+
+        ret_val = self.add_fiducials_geo(self.click_points, g_obj=self.grb_object, fid_type=fid_type)
+        self.app.call_source = "app"
+        if ret_val == 'fail':
+            self.app.inform.emit('[ERROR_NOTCL] %s' % _("Failed."))
+            return
+
+        self.on_exit()
 
     def on_mouse_move(self, event):
         pass
@@ -832,7 +876,8 @@ class FidoUI:
         self.mode_label = QtWidgets.QLabel(_("Mode:"))
         self.mode_label.setToolTip(
             _("- 'Auto' - automatic placement of fiducials in the corners of the bounding box.\n"
-              "- 'Manual' - manual placement of fiducials.")
+              "- 'Manual' - select the points with the mouse ('Add Fiducial'),\n"
+              "adjust the coordinates in the table if needed, then click 'Create Fiducials'.")
         )
         grid_lay.addWidget(self.mode_label, 3, 0)
         grid_lay.addWidget(self.mode_radio, 3, 1)
@@ -921,10 +966,27 @@ class FidoUI:
                                 """)
         grid_lay.addWidget(self.add_cfid_button, 11, 0, 1, 2)
 
+        # ## Create the Copper Fiducial from the coordinates in the Points table (manual mode)
+        self.create_cfid_button = QtWidgets.QPushButton(_("Create Fiducials"))
+        self.create_cfid_button.setIcon(QtGui.QIcon(self.app.resource_location + '/fiducials_32.png'))
+        self.create_cfid_button.setToolTip(
+            _("Will add the fiducials on the copper layer\n"
+              "at the coordinates in the Fiducials Coordinates table.\n"
+              "The points can be first selected with the mouse\n"
+              "by clicking 'Add Fiducial' and then adjusted in the table.")
+        )
+        self.create_cfid_button.setStyleSheet("""
+                                QPushButton
+                                {
+                                    font-weight: bold;
+                                }
+                                """)
+        grid_lay.addWidget(self.create_cfid_button, 12, 0, 1, 2)
+
         separator_line_2 = QtWidgets.QFrame()
         separator_line_2.setFrameShape(QtWidgets.QFrame.HLine)
         separator_line_2.setFrameShadow(QtWidgets.QFrame.Sunken)
-        grid_lay.addWidget(separator_line_2, 12, 0, 1, 2)
+        grid_lay.addWidget(separator_line_2, 13, 0, 1, 2)
 
         # Soldermask Gerber object #
         self.sm_object_label = QtWidgets.QLabel('<b>%s:</b>' % _("Soldermask Gerber"))
@@ -937,8 +999,8 @@ class FidoUI:
         self.sm_object_combo.is_last = True
         self.sm_object_combo.obj_type = "Gerber"
 
-        grid_lay.addWidget(self.sm_object_label, 13, 0, 1, 2)
-        grid_lay.addWidget(self.sm_object_combo, 14, 0, 1, 2)
+        grid_lay.addWidget(self.sm_object_label, 14, 0, 1, 2)
+        grid_lay.addWidget(self.sm_object_combo, 15, 0, 1, 2)
 
         # ## Insert Soldermask opening for Fiducial
         self.add_sm_opening_button = QtWidgets.QPushButton(_("Add Soldermask Opening"))
@@ -954,7 +1016,7 @@ class FidoUI:
                                     font-weight: bold;
                                 }
                                 """)
-        grid_lay.addWidget(self.add_sm_opening_button, 15, 0, 1, 2)
+        grid_lay.addWidget(self.add_sm_opening_button, 16, 0, 1, 2)
 
         self.layout.addStretch()
 
