@@ -1201,7 +1201,7 @@ class CNCJobObject(FlatCAMObj, CNCjob):
             self.ui.al_rows_entry.setMinimum(1)
 
     def on_controller_change(self):
-        if self.ui.al_controller_combo.get_value() == 'GRBL':
+        if self.ui.al_controller_combo.get_value() == 'GRBL' and self.app.defaults['cncjob_al_grbl_enabled']:
             self.ui.h_gcode_button.hide()
             self.ui.view_h_gcode_button.hide()
 

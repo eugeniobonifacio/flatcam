@@ -2258,7 +2258,9 @@ class CNCObjectUI(ObjectUI):
         )
 
         self.al_controller_combo = FCComboBox()
-        self.al_controller_combo.addItems(["MACH3", "MACH4", "LinuxCNC", "GRBL"])
+        self.al_controller_combo.addItems(["MACH3", "MACH4", "LinuxCNC"])
+        if self.app.defaults["cncjob_al_grbl_enabled"]:
+            self.al_controller_combo.addItem("GRBL")
         grid0.addWidget(self.al_controller_label, 27, 0)
         grid0.addWidget(self.al_controller_combo, 27, 1)
 

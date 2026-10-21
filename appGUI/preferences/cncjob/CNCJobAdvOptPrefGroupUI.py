@@ -1,7 +1,8 @@
 from PyQt5 import QtWidgets, QtGui
 from PyQt5.QtCore import QSettings, Qt
 
-from appGUI.GUIElements import FCComboBox, FCSpinner, FCColorEntry, FCLabel, FCDoubleSpinner, RadioSet
+from appGUI.GUIElements import FCComboBox, FCSpinner, FCColorEntry, FCLabel, FCDoubleSpinner, RadioSet, \
+    FCCheckBox
 from appGUI.preferences.OptionsGroupUI import OptionsGroupUI
 import gettext
 import appTranslation as fcTranslate
@@ -156,6 +157,17 @@ class CNCJobAdvOptPrefGroupUI(OptionsGroupUI):
         separator_line.setFrameShape(QtWidgets.QFrame.HLine)
         separator_line.setFrameShadow(QtWidgets.QFrame.Sunken)
         grid0.addWidget(separator_line, 20, 0, 1, 2)
+
+        # Enable GRBL connection
+        self.al_grbl_enabled_cb = FCCheckBox('%s' % _("Enable GRBL connection"))
+        self.al_grbl_enabled_cb.setToolTip(
+            _("Enable the direct serial connection to a GRBL controller.\n"
+              "When enabled, the serial ports are scanned (opened and closed)\n"
+              "each time a CNCJob object is loaded, which can disturb\n"
+              "other programs connected to the machine (e.g. bCNC).\n"
+              "Applies to CNCJob objects loaded after the change.")
+        )
+        grid0.addWidget(self.al_grbl_enabled_cb, 21, 0, 1, 2)
 
         self.al_controller_label = FCLabel('%s:' % _("Controller"))
         self.al_controller_label.setToolTip(
