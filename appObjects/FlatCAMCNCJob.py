@@ -35,7 +35,7 @@ import os
 import sys
 import time
 import serial
-import glob
+import serial.tools.list_ports
 import math
 import numpy as np
 import random
@@ -1227,37 +1227,14 @@ class CNCJobObject(FlatCAMObj, CNCjob):
     def on_grbl_list_serial_ports():
         """
         Lists serial port names.
-        From here: https://stackoverflow.com/questions/12090503/listing-available-com-ports-with-python
+        The ports are enumerated from the OS without opening them: opening a port that is in use
+        by another application (e.g. bCNC) changes its settings and can reset the controller.
 
-        :raises EnvironmentError:   On unsupported or unknown platforms
         :returns:                   A list of the serial ports available on the system
         """
 
-        if sys.platform.startswith('win'):
-            ports = ['COM%s' % (i + 1) for i in range(256)]
-        elif sys.platform.startswith('linux') or sys.platform.startswith('cygwin'):
-            # this excludes your current terminal "/dev/tty"
-            ports = glob.glob('/dev/tty[A-Za-z]*')
-        elif sys.platform.startswith('darwin'):
-            ports = glob.glob('/dev/tty.*')
-        else:
-            raise EnvironmentError('Unsupported platform')
-
-        result = []
-        s = serial.Serial()
-
-        for port in ports:
-            s.port = port
-
-            try:
-                s.open()
-                s.close()
-                result.append(port)
-            except (OSError, serial.SerialException):
-                # result.append(port + " (in use)")
-                pass
-
-        return result
+        # ports with no hardware info are placeholders without a device behind them (e.g. unused /dev/ttyS*)
+        return sorted({p.device for p in serial.tools.list_ports.comports(include_links=True) if p.hwid != 'n/a'})
 
     def on_grbl_search_ports(self, muted=None):
         port_list = self.on_grbl_list_serial_ports()
