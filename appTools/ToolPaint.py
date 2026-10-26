@@ -1524,32 +1524,24 @@ class ToolPaint(AppTool, Gerber):
 
                 # find the flashes and the lines that are in the selected polygon and store them separately
                 for apid, apval in obj.apertures.items():
+                    # macro apertures (type 'AM', e.g. KiCad RoundRect) have no 'size' key
+                    ap_size = apval.get('size')
                     for geo_el in apval['geometry']:
-                        if apval["size"] == 0.0:
-                            if apval["size"] in traces_el_dict:
-                                traces_el_dict[apval["size"]].append(geo_el)
+                        if ap_size == 0.0:
+                            if ap_size in traces_el_dict:
+                                traces_el_dict[ap_size].append(geo_el)
                             else:
-                                traces_el_dict[apval["size"]] = [geo_el]
+                                traces_el_dict[ap_size] = [geo_el]
 
                         if 'follow' in geo_el and geo_el['follow'].within(polyg):
                             if isinstance(geo_el['follow'], Point):
-                                if apval["type"] == 'C':
-                                    if 'C' in flash_el_dict:
-                                        flash_el_dict['C'].append(geo_el)
-                                    else:
-                                        flash_el_dict['C'] = [geo_el]
-                                elif apval["type"] == 'O':
-                                    if 'O' in flash_el_dict:
-                                        flash_el_dict['O'].append(geo_el)
-                                    else:
-                                        flash_el_dict['O'] = [geo_el]
-                                elif apval["type"] == 'R':
-                                    if 'R' in flash_el_dict:
-                                        flash_el_dict['R'].append(geo_el)
-                                    else:
-                                        flash_el_dict['R'] = [geo_el]
-                            else:
-                                aperture_size = apval['size']
+                                ap_type = apval.get('type')
+                                if ap_type in flash_el_dict:
+                                    flash_el_dict[ap_type].append(geo_el)
+                                else:
+                                    flash_el_dict[ap_type] = [geo_el]
+                            elif ap_size:
+                                aperture_size = ap_size
 
                                 if aperture_size in traces_el_dict:
                                     traces_el_dict[aperture_size].append(geo_el)
@@ -1599,6 +1591,19 @@ class ToolPaint(AppTool, Gerber):
 
                                 pads_lines_list += [p for p in f_o.get_objects() if p]
 
+                            else:
+                                # macro and other apertures: generic shape, use the 'seed' method
+                                f_o = self.clear_polygon2(elem['solid'],
+                                                          tooldia=tooldiameter,
+                                                          steps_per_circle=self.app.defaults[
+                                                              "geometry_circle_steps"],
+                                                          overlap=over,
+                                                          contour=True,
+                                                          connect=conn,
+                                                          prog_plot=prog_plot)
+                                if f_o:
+                                    pads_lines_list += [p for p in f_o.get_objects() if p]
+
                 # add the lines from pads to the storage
                 try:
                     for lin in pads_lines_list:
@@ -1624,7 +1629,8 @@ class ToolPaint(AppTool, Gerber):
                                                        connect=conn,
                                                        prog_plot=prog_plot)
 
-                            copper_lines_list += [p for p in t_o.get_objects() if p]
+                            if t_o:
+                                copper_lines_list += [p for p in t_o.get_objects() if p]
 
                 # add the lines from copper features to storage but first try to make as few lines as possible
                 # by trying to fuse them
