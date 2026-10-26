@@ -896,10 +896,18 @@ class ToolPaint(AppTool, Gerber):
                 new_tool_dia = float(self.ui.tools_table.item(edited_row, 1).text().replace(',', '.'))
             except ValueError:
                 self.app.inform.emit('[ERROR_NOTCL] %s' % _("Wrong value format entered, use a number."))
+                self.blockSignals(False)
+                self.build_ui()
                 return
 
-        for k, v in self.paint_tools.items():
-            tool_dias = [float('%.*f' % (self.decimals, v[tool_v])) for tool_v in v.keys() if tool_v == 'tooldia']
+        if editeduid not in self.paint_tools:
+            # the table is out of sync with the tools storage; rebuild it from the storage
+            self.blockSignals(False)
+            self.build_ui()
+            return
+
+        tool_dias = [float('%.*f' % (self.decimals, v['tooldia']))
+                     for k, v in self.paint_tools.items() if k != editeduid]
 
         # identify the tool that was edited and get it's tooluid
         if new_tool_dia not in tool_dias:
@@ -1724,7 +1732,8 @@ class ToolPaint(AppTool, Gerber):
 
         name = outname if outname is not None else self.obj_name + "_paint"
         order = order if order is not None else self.ui.order_radio.get_value()
-        tools_storage = self.paint_tools if tools_storage is None else tools_storage
+        # work on a copy so the job (which pops tools with empty geometry) does not alter the Tool Table storage
+        tools_storage = deepcopy(self.paint_tools) if tools_storage is None else tools_storage
 
         sorted_tools = []
         if tooldia is not None:
