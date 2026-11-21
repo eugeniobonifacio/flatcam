@@ -1730,7 +1730,7 @@ class Geometry(object):
                         self.temp_shapes.redraw()
 
                 # Last line
-                x = right + tooldia / 2
+                x = right - tooldia / 2
                 line = LineString([(x, top), (x, bot)])
                 line = line.intersection(margin_poly)
 

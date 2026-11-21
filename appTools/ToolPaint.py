@@ -1466,7 +1466,7 @@ class ToolPaint(AppTool, Gerber):
             self.delete_moving_selection_shape()
             self.delete_tool_selection_shape()
 
-    def paint_polygon_worker(self, polyg, tooldiameter, paint_method, over, conn, cont, prog_plot, obj):
+    def paint_polygon_worker(self, polyg, tooldiameter, paint_method, over, conn, cont, prog_plot, obj, offset=0.0):
 
         cpoly = None
 
@@ -1522,6 +1522,10 @@ class ToolPaint(AppTool, Gerber):
                 # the key is the aperture size, the val is a list of geo elements
                 traces_el_dict = {}
 
+                # 'polyg' is already shrunk by the paint offset; for the selection of the Gerber elements use the
+                # polygon grown back, otherwise the elements close to the edges are lost
+                sel_polyg = polyg.buffer(offset) if offset > 0 else polyg
+
                 # find the flashes and the lines that are in the selected polygon and store them separately
                 for apid, apval in obj.apertures.items():
                     # macro apertures (type 'AM', e.g. KiCad RoundRect) have no 'size' key
@@ -1533,7 +1537,7 @@ class ToolPaint(AppTool, Gerber):
                             else:
                                 traces_el_dict[ap_size] = [geo_el]
 
-                        if 'follow' in geo_el and geo_el['follow'].within(polyg):
+                        if 'follow' in geo_el and geo_el['follow'].within(sel_polyg):
                             if isinstance(geo_el['follow'], Point):
                                 ap_type = apval.get('type')
                                 if ap_type in flash_el_dict:
@@ -1556,9 +1560,16 @@ class ToolPaint(AppTool, Gerber):
                 # and pads (flashes) need the contour therefore I override the GUI settings with always True
                 for ap_type in flash_el_dict:
                     for elem in flash_el_dict[ap_type]:
-                        if 'solid' in elem:
+                        if 'solid' not in elem:
+                            continue
+                        # apply the paint offset to the pad
+                        offset_solid = elem['solid'].buffer(-offset) if offset else elem['solid']
+                        if not offset_solid or offset_solid.is_empty:
+                            continue
+                        solids = offset_solid.geoms if isinstance(offset_solid, MultiPolygon) else [offset_solid]
+                        for solid in solids:
                             if ap_type == 'C':
-                                f_o = self.clear_polygon2(elem['solid'],
+                                f_o = self.clear_polygon2(solid,
                                                           tooldia=tooldiameter,
                                                           steps_per_circle=self.app.defaults[
                                                               "geometry_circle_steps"],
@@ -1566,10 +1577,11 @@ class ToolPaint(AppTool, Gerber):
                                                           contour=True,
                                                           connect=conn,
                                                           prog_plot=prog_plot)
-                                pads_lines_list += [p for p in f_o.get_objects() if p]
+                                if f_o:
+                                    pads_lines_list += [p for p in f_o.get_objects() if p]
                             # this is the same as above but I keep it in case I will modify something in the future
                             elif ap_type == 'O':
-                                f_o = self.clear_polygon2(elem['solid'],
+                                f_o = self.clear_polygon2(solid,
                                                           tooldia=tooldiameter,
                                                           steps_per_circle=self.app.defaults[
                                                               "geometry_circle_steps"],
@@ -1577,10 +1589,11 @@ class ToolPaint(AppTool, Gerber):
                                                           contour=True,
                                                           connect=conn,
                                                           prog_plot=prog_plot)
-                                pads_lines_list += [p for p in f_o.get_objects() if p]
+                                if f_o:
+                                    pads_lines_list += [p for p in f_o.get_objects() if p]
 
                             elif ap_type == 'R':
-                                f_o = self.clear_polygon3(elem['solid'],
+                                f_o = self.clear_polygon3(solid,
                                                           tooldia=tooldiameter,
                                                           steps_per_circle=self.app.defaults[
                                                               "geometry_circle_steps"],
@@ -1589,11 +1602,12 @@ class ToolPaint(AppTool, Gerber):
                                                           connect=conn,
                                                           prog_plot=prog_plot)
 
-                                pads_lines_list += [p for p in f_o.get_objects() if p]
+                                if f_o:
+                                    pads_lines_list += [p for p in f_o.get_objects() if p]
 
                             else:
                                 # macro and other apertures: generic shape, use the 'seed' method
-                                f_o = self.clear_polygon2(elem['solid'],
+                                f_o = self.clear_polygon2(solid,
                                                           tooldia=tooldiameter,
                                                           steps_per_circle=self.app.defaults[
                                                               "geometry_circle_steps"],
@@ -1619,8 +1633,10 @@ class ToolPaint(AppTool, Gerber):
                 for aperture_size in traces_el_dict:
                     for elem in traces_el_dict[aperture_size]:
                         line = elem['follow']
-                        if line:
-                            t_o = self.fill_with_lines(line, aperture_size,
+                        # apply the paint offset to the trace width
+                        trace_width = aperture_size - 2 * offset
+                        if line and trace_width > 0:
+                            t_o = self.fill_with_lines(line, trace_width,
                                                        tooldia=tooldiameter,
                                                        steps_per_circle=self.app.defaults[
                                                            "geometry_circle_steps"],
@@ -1811,7 +1827,10 @@ class ToolPaint(AppTool, Gerber):
                 for pol in geometry:
                     buffered_pol = pol.buffer(-paint_offset)
                     if buffered_pol and not buffered_pol.is_empty:
-                        poly_buf.append(buffered_pol)
+                        if isinstance(buffered_pol, MultiPolygon):
+                            poly_buf += [p for p in buffered_pol.geoms if not p.is_empty]
+                        else:
+                            poly_buf.append(buffered_pol)
 
                 if not poly_buf:
                     self.app.inform.emit('[WARNING_NOTCL] %s' % _("Margin parameter too big. Tool is not used"))
@@ -1838,7 +1857,7 @@ class ToolPaint(AppTool, Gerber):
                                 raise grace
                             geo_res = self.paint_polygon_worker(pp, tooldiameter=tool_dia, over=over, conn=conn,
                                                                 cont=cont, paint_method=paint_method, obj=obj,
-                                                                prog_plot=prog_plot)
+                                                                prog_plot=prog_plot, offset=paint_offset)
                             if geo_res:
                                 cp.append(geo_res)
                             pol_nr += 1
@@ -1857,7 +1876,7 @@ class ToolPaint(AppTool, Gerber):
 
                         geo_res = self.paint_polygon_worker(poly_buf, tooldiameter=tool_dia, over=over, conn=conn,
                                                             cont=cont, paint_method=paint_method, obj=obj,
-                                                            prog_plot=prog_plot)
+                                                            prog_plot=prog_plot, offset=paint_offset)
                         if geo_res:
                             cp.append(geo_res)
 
@@ -2022,7 +2041,7 @@ class ToolPaint(AppTool, Gerber):
 
                             geo_res = self.paint_polygon_worker(pp, tooldiameter=tool_dia, over=over, conn=conn,
                                                                 cont=cont, paint_method=paint_method, obj=obj,
-                                                                prog_plot=prog_plot)
+                                                                prog_plot=prog_plot, offset=paint_offset)
                             geo_elems = list(geo_res.get_objects())
                             # See if the polygon was completely cleared
                             pp_cleared = unary_union(geo_elems).buffer(tool_dia / 2.0)
@@ -2061,7 +2080,7 @@ class ToolPaint(AppTool, Gerber):
 
                         geo_res = self.paint_polygon_worker(poly_buf, tooldiameter=tool_dia, over=over, conn=conn,
                                                             cont=cont, paint_method=paint_method, obj=obj,
-                                                            prog_plot=prog_plot)
+                                                            prog_plot=prog_plot, offset=paint_offset)
                         geo_elems = list(geo_res.get_objects())
 
                         # See if the polygon was completely cleared
