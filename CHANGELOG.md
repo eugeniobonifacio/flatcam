@@ -7,6 +7,24 @@ CHANGELOG for FlatCAM beta
 
 =================================================
 
+3.12.2026
+
+MILESTONE 8.994-m1 (fork of FlatCAM Beta 8.994)
+Stable state of this fork, running on Python 3.8 (uv-managed environment, see build-uv.sh in the parent folder).
+Local fixes on top of upstream Beta:
+
+- Keep object options as LoudDict to fix crash when disabling plots
+- Fiducials Tool: adjust manually selected points before creating them
+- Fiducials Tool: option to not include the reference Gerber
+- Autolevelling: add preference to disable the GRBL serial connection
+- Autolevelling: list GRBL serial ports without opening them
+- Paint Tool: fix crash when editing a tool after a failed paint job
+- Paint Tool: fix Laser_lines method failing on Gerbers with macro apertures
+- Paint Tool: honor the paint offset in Laser_lines and Lines methods
+- camlib: use raw strings for the toolchange/end XY regexes
+
+=================================================
+
 7.11.2020
 
 - fixed a small issue in Excellon Editor that reset the delta coordinates on right mouse button click too, which was incorrect. Only left mouse button click should reset the delta coordinates.
