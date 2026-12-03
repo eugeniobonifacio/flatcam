@@ -29,8 +29,9 @@ def apply_patches():
     }
     """
 
-    markers._marker_dict['++'] = cross_lines
-    markers.marker_types = tuple(sorted(list(markers._marker_dict.copy().keys())))
+    if hasattr(markers, '_marker_dict'):  # vispy < 0.10; newer vispy ships '++' (cross_lines) natively
+        markers._marker_dict['++'] = cross_lines
+        markers.marker_types = tuple(sorted(list(markers._marker_dict.copy().keys())))
 
     # # Add clear_data method to LineVisual to have possibility of clearing data
     # def clear_data(self):
