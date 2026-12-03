@@ -45,7 +45,11 @@ def PolygonPath(polygon):
         vals[0] = Path.MOVETO
         return vals
 
-    vertices = concatenate([asarray(this.exterior)] + [asarray(r) for r in this.interiors])
+    def vertices_of(ob):
+        # Shapely 2 geometries no longer expose the numpy array interface: read the coordinates explicitly
+        return asarray(getattr(ob, 'coords', ob))[:, :2]
+
+    vertices = concatenate([vertices_of(this.exterior)] + [vertices_of(r) for r in this.interiors])
     codes = concatenate([coding(this.exterior)] + [coding(r) for r in this.interiors])
     return Path(vertices, codes)
 
