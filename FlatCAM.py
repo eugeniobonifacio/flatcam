@@ -1,3 +1,4 @@
+import shapely_compat  # noqa: F401  (must be first)
 import sys
 import os
 
