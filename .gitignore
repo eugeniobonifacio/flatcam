@@ -2,3 +2,5 @@
 .idea/
 tests/tmp/
 build/
+.venv-uv/
+__pycache__/
