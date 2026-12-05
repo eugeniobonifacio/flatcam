@@ -84,7 +84,7 @@ class TclCommandNregions(TclCommand):
                 par = args['rounded']
             rounded = bool(eval(par))
         else:
-            rounded = bool(eval(self.app.defaults["gerber_noncopperrounded"]))
+            rounded = bool(self.app.defaults["gerber_noncopperrounded"])
 
         del args['name']
 
