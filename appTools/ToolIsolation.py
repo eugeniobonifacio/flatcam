@@ -929,6 +929,8 @@ class ToolIsolation(AppTool, Gerber):
 
         min_dict = {}
         idx = 1
+        # Shapely 2 multipart geometries can't be sliced
+        total_geo = list(total_geo)
         for geo in total_geo:
             for s_geo in total_geo[idx:]:
                 # minimize the number of distances by not taking into considerations
@@ -1070,6 +1072,8 @@ class ToolIsolation(AppTool, Gerber):
 
                     min_dict = {}
                     idx = 1
+                    # Shapely 2 multipart geometries can't be sliced
+                    total_geo = list(total_geo)
                     for geo in total_geo:
                         for s_geo in total_geo[idx:]:
                             if self.app.abort_flag:
