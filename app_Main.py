@@ -3661,6 +3661,12 @@ class App(QtCore.QObject):
         # quit app by signalling for self.kill_app() method
         # self.close_app_signal.emit()
         QtWidgets.qApp.quit()
+        if QtCore.QThread.currentThread().loopLevel() == 0:
+            # the event loop is not running yet (a Tcl script given with --shellfile runs during startup):
+            # qApp.quit() does nothing now and sys.exit() would be caught by Tcl as an error,
+            # so exit as soon as the event loop starts
+            QtCore.QTimer.singleShot(0, self.exit_now)
+            return
         sys.exit(0)
 
         # When the main event loop is not started yet in which case the qApp.quit() will do nothing
@@ -3671,6 +3677,19 @@ class App(QtCore.QObject):
         #     sys.exit(0)
         # else:
         #     os._exit(0)  # fix to work with Python 3.8
+
+    @staticmethod
+    def exit_now():
+        """
+        Exit the process right away, after the preferences and the UI state are saved.
+        It skips the PyQt cleanup at the interpreter exit, which can crash on Qt objects already deleted.
+
+        :return: None
+        """
+        logging.shutdown()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)
 
     @staticmethod
     def kill_app():
