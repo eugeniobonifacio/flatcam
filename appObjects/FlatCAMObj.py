@@ -943,7 +943,9 @@ class FlatCAMObj(QtCore.QObject):
                 except Exception:
                     pass
 
-        if threaded:
+        # matplotlib (the 2D engine) is not thread safe: hiding/showing the shapes clears or redraws the axes,
+        # and running it in a worker races with a plot() of the same object in the main thread
+        if threaded and self.app.is_legacy is False:
             self.app.worker_task.emit({'fcn': task, 'params': [current_visibility]})
         else:
             task(current_visibility)
