@@ -10668,7 +10668,7 @@ class MenuFileHandlers(QtCore.QObject):
         self.app.save_in_progress = True
 
         if from_tcl:
-            log.debug("MenuFileHandlers.save_project() -> Project saved from TCL command.")
+            self.app.log.debug("MenuFileHandlers.save_project() -> Project saved from TCL command.")
 
         with self.app.proc_container.new(_("Saving Project ...")):
             # Capture the latest changes
