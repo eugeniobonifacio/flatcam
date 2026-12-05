@@ -51,4 +51,9 @@ class TclCommandExportSVG(TclCommand):
         :return:
         """
 
-        self.app.f_handlers.export_svg(**args)
+        name = args['name']
+        if self.app.collection.get_by_name(name) is None:
+            self.raise_tcl_error("Object not found: %s" % name)
+
+        self.app.f_handlers.export_svg(obj_name=name, filename=args.get('filename'),
+                                       scale_stroke_factor=args.get('scale_stroke_factor', 0.0))
