@@ -1,6 +1,7 @@
 import shapely_compat  # noqa: F401  (must be first)
 import sys
 import os
+import locale
 
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import QSettings, Qt
@@ -84,6 +85,11 @@ if __name__ == '__main__':
         QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, False)
 
     app = QtWidgets.QApplication(sys.argv)
+
+    # QApplication calls setlocale(LC_ALL, "") on Unix: with a locale that uses a decimal comma (e.g. it_IT)
+    # C/C++ libraries then misparse floats - OR-Tools' protobuf descriptors fail to load ("Invalid default '0.5'").
+    # Qt formats numbers through QLocale, so the C numeric locale can safely stay "C".
+    locale.setlocale(locale.LC_NUMERIC, 'C')
 
     # apply style
     settings = QSettings("Open Source", "FlatCAM")
