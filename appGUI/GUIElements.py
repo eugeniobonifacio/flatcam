@@ -4166,7 +4166,7 @@ class FCTextAreaLineNumber(QtWidgets.QFrame):
 
                 block = block.next()
                 block_top = block_bottom
-                block_bottom = block_top + self.blockBoundingRect(block).height()
+                block_bottom = block_top + int(self.blockBoundingRect(block).height())
 
             painter.end()
 
